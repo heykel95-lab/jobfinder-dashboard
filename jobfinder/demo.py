@@ -14,13 +14,15 @@ def start() -> None:
     os.environ["JOBFINDER_HOME"] = tempfile.mkdtemp(prefix="jobfinder-demo-")
     mail.SERVICE = "JobFinder-demo"  # never touches a real saved password
     p = store.save_profile({"first_name": "Alex", "last_name": "Sample", "email": "alex.sample@example.com", "phone": "+49 000 000000", "address": "Example Street 1, Hamburg",
-                            "titles": ["Project manager", "Projektmanager", "Product manager"], "avoid": ["Intern", "Praktikum"], "city": "Hamburg", "start": "1 March",
+                            "kinds": ["job", "internship", "dual"], "titles": ["Project manager", "Projektmanager", "Product manager"], "avoid": ["Trainee", "Freelance"], "city": "Hamburg", "start": "1 March",
                             "skills": ["Scrum", "Budget planning", "Jira", "Stakeholder", "Excel", "Reporting", "Agile"]})
     rows = [("Nordlicht Studios", "Project manager digital products", "Hamburg", 1, "saved", "You plan releases with Scrum and Jira, own the budget planning and the reporting, and work with every stakeholder in an agile team."),
             ("Hafenwerk Example GmbH", "Projektmanager Digitalisierung (m/w/d)", "Hamburg", 2, "new", "Sie steuern Projekte mit Scrum und Jira, erstellen das Reporting in Excel und beraten die Fachbereiche."),
             ("Blueleaf Sample", "Product manager mobility", "Remote", 1, "new", "Agile product work, stakeholder interviews, reporting."),
             ("Kranich Beispiel AG", "Senior project manager events", "Hamburg", 4, "new", "Budget planning and reporting in Excel for large events."),
             ("Deichblick Demo", "Project coordinator", "Hamburg", 3, "new", "Support for project managers, Excel and Jira."),
+            ("Tidewater Example", "Internship project manager assistant", "Hamburg", 2, "new", "Support our Scrum team for six months, with Jira and Excel."),
+            ("Leuchtturm Beispiel GmbH", "Duales Studium BWL, Projektmanager Nachwuchs (m/w/d)", "Hamburg", 6, "new", "Sie studieren an der Hochschule und arbeiten bei uns mit Excel, Reporting und Scrum."),
             ("Elbtal Example", "Project manager logistics", "Hamburg", 12, "applied", "Agile projects, reporting and Excel."),
             ("Mooswerk Sample", "Product manager app", "Hamburg", 15, "interview", "Scrum, Jira and stakeholder workshops."),
             ("Windrose Demo", "Project manager energy", "Remote", 20, "rejected", "Budget planning and stakeholder reporting."),

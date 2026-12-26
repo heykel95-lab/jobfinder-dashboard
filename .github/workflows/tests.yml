@@ -16,3 +16,17 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: pip install -r requirements.txt pytest
       - run: python -m pytest -q
+  starter:  # a computer without Python: the start file gets everything itself
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      JOBFINDER_OWN_PYTHON: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then cmd //c ".\start.bat --demo --no-browser" & else sh start.sh --demo --no-browser & fi
+          for i in $(seq 90); do curl -sf http://localhost:8771/api/state >/dev/null && echo "JobFinder runs" && exit 0; sleep 2; done
+          exit 1

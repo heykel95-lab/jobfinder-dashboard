@@ -17,25 +17,30 @@
 | What | Where to get it | Needed for |
 |---|---|---|
 | JobFinder | [Download ZIP](https://github.com/heykel95-lab/jobfinder-dashboard/archive/refs/heads/main.zip) | Everyone |
-| Python 3.10 or newer | [Windows](https://www.python.org/downloads/windows/), [Mac](https://www.python.org/downloads/macos/), [Linux](https://www.python.org/downloads/) | Everyone |
+| Python | Comes by itself. By hand: [Windows](https://www.python.org/downloads/windows/), [Mac](https://www.python.org/downloads/macos/), [Linux](https://www.python.org/downloads/) | Only if the automatic setup fails |
 | Google app password | [2-Step Verification](https://support.google.com/accounts/answer/185839), then [App passwords](https://myaccount.google.com/apppasswords) | Gmail |
 | Outlook registration | [Microsoft Entra](https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade), once per copy ([steps](#outlook-one-time-setup)) | Outlook |
 | Tailscale on the computer | [Windows](https://tailscale.com/download/windows), [Mac](https://tailscale.com/download/mac), [Linux](https://tailscale.com/download/linux) | iPad, tablet, phone |
 | Tailscale on the device | [iPad and iPhone](https://apps.apple.com/app/tailscale/id1470499037), [Android](https://play.google.com/store/apps/details?id=com.tailscale.ipn) | iPad, tablet, phone |
 
+You don't need to install Python yourself. The start file uses the Python on your computer if there is one; otherwise it downloads a copy with [uv](https://docs.astral.sh/uv/), a free Python installer. Everything stays in the JobFinder folder and needs no administrator rights.
+
 **Windows**
 
-1. Install [Python for Windows](https://www.python.org/downloads/windows/), version 3.10 or newer. Tick **Add python.exe to PATH**.
-2. [Download JobFinder](https://github.com/heykel95-lab/jobfinder-dashboard/archive/refs/heads/main.zip) and unpack it, for example to your Documents.
-3. Double-click `start.bat`. Windows may ask whether you trust the file, because it was downloaded: press **More info**, then **Run anyway**.
+1. [Download JobFinder](https://github.com/heykel95-lab/jobfinder-dashboard/archive/refs/heads/main.zip). Right-click the ZIP and choose **Extract all**, for example to your Documents.
+2. Double-click `start.bat` in the new folder. Windows may ask whether you trust the file, because it was downloaded: press **More info**, then **Run anyway**.
+3. Next time, use the **JobFinder** icon on your desktop.
 
 **Mac and Linux**
 
-1. Install [Python for Mac](https://www.python.org/downloads/macos/), version 3.10 or newer. On Linux, use the package manager; on Ubuntu and Debian: `sudo apt install python3 python3-venv`.
-2. [Download JobFinder](https://github.com/heykel95-lab/jobfinder-dashboard/archive/refs/heads/main.zip) and unpack it.
-3. Open a terminal in the folder and run `sh start.sh`.
+1. Open the Terminal, paste this line and press Enter. It downloads JobFinder to your home folder and starts it:
 
-Your browser opens http://localhost:8770. Next time, start it the same way; it opens within a few seconds.
+   ```
+   curl -L https://github.com/heykel95-lab/jobfinder-dashboard/archive/refs/heads/main.tar.gz | tar xz -C ~ && sh ~/jobfinder-dashboard-main/start.sh
+   ```
+2. Next time on a Mac, open the folder `jobfinder-dashboard-main` in your home folder and double-click `start.command`. On Linux, run `sh ~/jobfinder-dashboard-main/start.sh`.
+
+The first start takes a minute or two and needs about 150 MB. Then your browser opens http://localhost:8770. After that it opens within a few seconds.
 
 To look around first, start it as `.\start.bat --demo` (Windows) or `sh start.sh --demo` in a terminal. The demo uses invented data and sends nothing.
 
@@ -54,7 +59,9 @@ The first time, JobFinder offers a tour. Press **Start the tour** and follow the
 
 ![Profile page](images/profile.png)
 
-- **Job titles** decide what is searched. Write one per line and add other names for the same job, in German and English.
+- **Search for:** tick jobs, internships (Praktikum), Duales Studium at companies, or several of them.
+- **Job titles or fields** decide what is searched. Write one per line and add other names for the same job, in German and English.
+- For internships and Duales Studium, write the field, for example `Marketing` or `Maschinenbau`. JobFinder adds "Praktikum" or "Duales Studium" to the search itself.
 - **Your skills** raise the score of jobs that mention them, and the matching ones appear in your letter. List only what you can really do.
 - **Words to avoid** lower the score of jobs with these words in the title.
 - **Companies to follow:** paste the careers link of a company, for example `https://jobs.lever.co/company`. This works for Personio, Greenhouse, Lever, Ashby and Recruitee.
@@ -82,6 +89,7 @@ Accounts from a company or school may not allow app passwords.
 Press **Search for jobs**. A search takes about half a minute to two minutes.
 
 - The number shows how well a job fits, from 0 to 100. The reasons are written below each job.
+- Internships and Duales Studium places carry a label, and the list can be filtered by kind.
 - **Save** keeps a job in your list, **Hide** removes it from view.
 - **Add a job** is for jobs you found somewhere else.
 
@@ -156,7 +164,7 @@ Your data is in this folder:
 
 - **Backup:** close JobFinder and copy the folder.
 - **Update:** download the new version and replace the program folder. Your data is not in it.
-- **Remove:** press **Delete my data** on the Profile page, then delete the program folder.
+- **Remove:** press **Delete my data** on the Profile page, then delete the program folder and the desktop icon.
 
 To keep the data somewhere else, set `JOBFINDER_HOME` to another folder.
 
@@ -164,7 +172,8 @@ To keep the data somewhere else, set `JOBFINDER_HOME` to another folder.
 
 | Problem | What helps |
 |---|---|
-| `start.bat` says Python is needed | Install Python again and tick **Add python.exe to PATH** |
+| The setup did not finish | Check the internet connection and start again. If it still fails, install [Python](https://www.python.org/downloads/) yourself (on Windows, tick **Add python.exe to PATH**) |
+| The start file asks you to unpack the ZIP | Right-click the ZIP, choose **Extract all** and start the file in the new folder |
 | Google does not accept the password | Use the 16-letter app password, not your normal one |
 | No jobs are found | Use shorter job titles, add variants, or increase the distance |
 | A company link is not accepted | Open one of its job ads and copy that link; only the five boards above work |

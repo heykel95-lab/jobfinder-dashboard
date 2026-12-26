@@ -38,10 +38,10 @@ def contact(text: str) -> str:
     return likely[0] if len(likely) == 1 else found[0] if len(found) == 1 else ""
 
 
-def make(company, title, location, url, description, posted, source) -> dict:
+def make(company, title, location, url, description, posted, source, hint="") -> dict:
     text = clean(description)
     return {"company": " ".join((company or "").split()), "title": " ".join((title or "").split()), "location": location or "", "url": web(url),
-            "description": text, "posted": (posted or "")[:10], "source": source, "contact": contact(text), "lang": match.language(text or title)}
+            "description": text, "posted": (posted or "")[:10], "source": source, "contact": contact(text), "lang": match.language(text or title), "kind": match.kind(f"{title} {hint or ''}")}
 
 
 def _get(url, **kw):
@@ -50,30 +50,45 @@ def _get(url, **kw):
     return r
 
 
+# how the agency sorts its offers; dual study places are published up to a year ahead, so their age does not matter
+OFFERS = {"job": ("", {"angebotsart": 1, "veroeffentlichtseit": 28}), "internship": ("Praktikum ", {"angebotsart": 34, "veroeffentlichtseit": 28}),
+          "dual": ("Duales Studium ", {"angebotsart": 4})}
+
+
 def agency(p: dict) -> list[dict]:
-    """Jobbörse of the German employment agency: all professions."""
-    hits = {}
+    """Jobbörse of the German employment agency: all professions, internships and dual study places."""
+    return [j for kind in p["kinds"] for j in _agency(p, kind, MAX_TEXTS // len(p["kinds"]))]
+
+
+def _agency(p: dict, kind: str, most: int) -> list[dict]:
+    hits, (prefix, offer) = {}, OFFERS[kind]
     for title in p["titles"]:
         for page in (1, 2):
-            params = {"was": title, "angebotsart": 1, "size": 100, "page": page, "veroeffentlichtseit": 28}
+            params = {"was": title if match.kind(title) == kind else prefix + title, "size": 100, "page": page, **offer}
             if p["city"] and not p["everywhere"]:
                 params |= {"wo": p["city"], "umkreis": p["radius"]}
             rows = _get(AGENCY + "/pc/v6/jobs", params=params, headers=AGENCY_KEY).json().get("ergebnisliste") or []
-            hits |= {h["referenznummer"]: h for h in rows if h.get("referenznummer")}
+            for h in rows:
+                name, subject = h.get("stellenangebotsTitel") or "", h.get("studiengang") or ""
+                if kind == "dual" and not match.score({"title": name}, p)["score"] and match.score({"title": subject}, p)["score"]:
+                    h["stellenangebotsTitel"] = f"{name}: {subject}"  # often the title is only "Duales Studium"
+                if h.get("referenznummer") and (kind != "dual" or h.get("ausbildungsart") == "DUALES_STUDIUM" or match.kind(name) == "dual"):
+                    hits.setdefault(h["referenznummer"], {**h, "field": title if kind == "dual" else ""})
             if len(rows) < 100:
                 break
             time.sleep(.3)
-    rough = sorted(hits.values(), key=lambda h: -match.score({"title": h.get("stellenangebotsTitel")}, p)["score"])
+    rough = sorted(hits.values(), key=lambda h: -match.score({"title": h.get("stellenangebotsTitel"), "field": h["field"]}, p)["score"])
     out = []
-    for h in rough[:MAX_TEXTS]:
+    for h in rough[:most]:
         ref, detail = h["referenznummer"], {}
         try:
             detail = _get(f"{AGENCY}/pc/v4/jobdetails/{base64.b64encode(ref.encode()).decode()}", headers=AGENCY_KEY).json()
         except (requests.RequestException, ValueError):
             pass  # the job is still listed, only without its text
         place = ((h.get("stellenlokationen") or [{}])[0].get("adresse") or {}).get("ort", "")
-        out.append(make(h.get("firma"), h.get("stellenangebotsTitel"), place, f"https://www.arbeitsagentur.de/jobsuche/jobdetail/{ref}",
-                        detail.get("stellenangebotsBeschreibung"), h.get("datumErsteVeroeffentlichung"), "Arbeitsagentur"))
+        job = make(h.get("firma"), h.get("stellenangebotsTitel"), place, f"https://www.arbeitsagentur.de/jobsuche/jobdetail/{ref}",
+                        detail.get("stellenangebotsBeschreibung"), h.get("datumErsteVeroeffentlichung"), "Arbeitsagentur")
+        out.append({**job, "kind": "dual", "field": h["field"]} if kind == "dual" else job)
         time.sleep(.15)
     return out
 
@@ -121,7 +136,7 @@ def company(url: str) -> list[dict]:
         root = ET.fromstring(_get(f"https://{slug}.jobs.personio.de/xml").content)
         g = lambda e, k: (e.findtext(k) or "").strip()
         return [make(g(e, "subcompany") or name, g(e, "name"), g(e, "office"), f"https://{slug}.jobs.personio.de/job/{g(e, 'id')}",
-                     "\n".join(d.findtext("value") or "" for d in e.iter("jobDescription")), g(e, "createdAt"), "Personio") for e in root.findall("position")]
+                     "\n".join(d.findtext("value") or "" for d in e.iter("jobDescription")), g(e, "createdAt"), "Personio", g(e, "employmentType")) for e in root.findall("position")]
     if kind == "greenhouse":
         rows = _get(f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs", params={"content": "true"}).json()["jobs"]
         return [make(name, j["title"], (j.get("location") or {}).get("name"), j["absolute_url"], j.get("content"), j.get("updated_at"), "Greenhouse") for j in rows]
@@ -129,10 +144,10 @@ def company(url: str) -> list[dict]:
         api = "api.eu.lever.co" if ".eu." in url else "api.lever.co"
         rows = _get(f"https://{api}/v0/postings/{slug}", params={"mode": "json"}).json()
         return [make(name, j["text"], (j.get("categories") or {}).get("location"), j["hostedUrl"], j.get("description"),
-                     time.strftime("%Y-%m-%d", time.localtime((j.get("createdAt") or 0) / 1000)), "Lever") for j in rows]
+                     time.strftime("%Y-%m-%d", time.localtime((j.get("createdAt") or 0) / 1000)), "Lever", (j.get("categories") or {}).get("commitment")) for j in rows]
     if kind == "ashby":
         rows = _get(f"https://api.ashbyhq.com/posting-api/job-board/{slug}").json()["jobs"]
-        return [make(name, j["title"], j.get("location"), j.get("jobUrl"), j.get("descriptionPlain"), j.get("publishedAt"), "Ashby") for j in rows]
+        return [make(name, j["title"], j.get("location"), j.get("jobUrl"), j.get("descriptionPlain"), j.get("publishedAt"), "Ashby", j.get("employmentType")) for j in rows]
     rows = _get(f"https://{slug}.recruitee.com/api/offers/").json()["offers"]
     return [make(name, j["title"], j.get("location"), j.get("careers_url"), (j.get("description") or "") + (j.get("requirements") or ""),
                  j.get("published_at"), "Recruitee") for j in rows]
@@ -155,5 +170,5 @@ def search(p: dict, say=print) -> tuple[list[dict], list[str]]:
         except (requests.RequestException, ET.ParseError, KeyError, TypeError):
             problems.append(f"{name} could not be reached")
             continue
-        out += [{**j, "fit": f} for j in found if (f := match.score(j, p))["score"] >= 30]
+        out += [{**j, "fit": f} for j in found if j["kind"] in p["kinds"] and (f := match.score(j, p))["score"] >= 30]
     return out, problems

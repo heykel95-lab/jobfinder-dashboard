@@ -10,6 +10,8 @@ TEMPLATE = {
           "Über eine Einladung zu einem persönlichen Gespräch freue ich mich.\n\nMit freundlichen Grüßen\n{name}",
     "en": "Dear Hiring Team,\n\nI am applying for the position {title} at {company}.\n\n{skills}\n\n{start}\n\n"
           "I look forward to hearing from you.\n\nKind regards\n{name}"}
+# an internship or a dual study place is not a "position"
+PLACE = {"de": ("auf die Position {title}", "auf Ihre Ausschreibung „{title}“"), "en": ("for the position {title}", "for your opening “{title}”")}
 SKILLS = {"de": "Für diese Aufgabe bringe ich insbesondere mit: {}.", "en": "For this role I bring in particular: {}."}
 START = {"de": "Mein frühester Eintrittstermin: {}.", "en": "My earliest start date: {}."}
 MONTHS = "Januar Februar März April Mai Juni Juli August September Oktober November Dezember".split()
@@ -20,7 +22,7 @@ def name(p: dict) -> str:
 
 
 def subject(job: dict, p: dict, lang: str) -> str:
-    return " ".join((("Bewerbung als " if lang == "de" else "Application: ") + f"{job['title']} – {name(p)}").split())
+    return " ".join((("Application: " if lang == "en" else "Bewerbung als " if job.get("kind", "job") == "job" else "Bewerbung: ") + f"{job['title']} – {name(p)}").split())
 
 
 def draft(job: dict, p: dict, lang: str) -> str:
@@ -29,7 +31,8 @@ def draft(job: dict, p: dict, lang: str) -> str:
     skills = [s for s in p["skills"] if match.has(s, text)][:5]
     values = {"title": job["title"], "company": job["company"], "name": name(p), "skills": SKILLS[lang].format(", ".join(skills)) if skills else "",
               "start": START[lang].format(p["start"]) if p["start"] else ""}
-    letter = re.sub(r"\{(\w+)\}", lambda m: values.get(m[1], m[0]), p[f"letter_{lang}"] or TEMPLATE[lang])
+    template = p[f"letter_{lang}"] or (TEMPLATE[lang] if job.get("kind", "job") == "job" else TEMPLATE[lang].replace(*PLACE[lang]))
+    letter = re.sub(r"\{(\w+)\}", lambda m: values.get(m[1], m[0]), template)
     return re.sub(r"\n{3,}", "\n\n", letter).strip()
 
 

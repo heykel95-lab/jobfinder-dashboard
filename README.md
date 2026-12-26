@@ -2,7 +2,7 @@
 
 [![tests](../../actions/workflows/tests.yml/badge.svg)](../../actions/workflows/tests.yml)
 
-A job search in one place, on your own computer: find jobs, see how well they fit, write the letter, apply from your own Google or Outlook mailbox, and keep track of every answer.
+A job search in one place, on your own computer: find jobs, internships and dual study places (Duales Studium), see how well they fit, write the letter, apply from your own Google or Outlook mailbox, and keep track of every answer.
 
 ![Overview with open jobs, best matches and the latest answers](docs/images/overview.png)
 
@@ -25,20 +25,27 @@ The demo needs no account, uses a temporary folder and sends nothing.
 
 JobFinder runs on a Windows, Mac or Linux computer. An iPad, tablet or phone can use it [through that computer](#use-it-on-an-ipad-tablet-or-phone).
 
-1. Install Python for [Windows](https://www.python.org/downloads/windows/), [Mac](https://www.python.org/downloads/macos/) or [Linux](https://www.python.org/downloads/). On Windows, tick **Add python.exe to PATH** in the installer.
-2. [Download JobFinder as a ZIP](https://github.com/heykel95-lab/jobfinder-dashboard/archive/refs/heads/main.zip) and unpack it.
-3. Start it:
-   - **Windows:** double-click `start.bat`
-   - **Mac and Linux:** open a terminal in the folder and run `sh start.sh`
+You don't need to install anything first. If Python is missing, the start file downloads its own copy into the JobFinder folder.
 
-The first start takes about a minute. Then your browser opens **http://localhost:8770**. Keep the small window open while you use JobFinder; closing it stops the program.
+**Windows**
+
+1. [Download JobFinder](https://github.com/heykel95-lab/jobfinder-dashboard/archive/refs/heads/main.zip), right-click the ZIP and choose **Extract all**.
+2. Double-click `start.bat` in the new folder.
+
+**Mac and Linux:** open the Terminal, paste this line and press Enter:
+
+```
+curl -L https://github.com/heykel95-lab/jobfinder-dashboard/archive/refs/heads/main.tar.gz | tar xz -C ~ && sh ~/jobfinder-dashboard-main/start.sh
+```
+
+The first start takes a minute or two. Then your browser opens **http://localhost:8770** and a short tour begins. Keep the small window open while you use JobFinder; closing it stops the program. Next time, use the **JobFinder** icon on the desktop (Windows) or double-click `start.command` (Mac).
 
 ### All links in one place
 
 | What | Where to get it | Needed for |
 |---|---|---|
 | JobFinder | [Download ZIP](https://github.com/heykel95-lab/jobfinder-dashboard/archive/refs/heads/main.zip) | Everyone |
-| Python 3.10 or newer | [Windows](https://www.python.org/downloads/windows/), [Mac](https://www.python.org/downloads/macos/), [Linux](https://www.python.org/downloads/) | Everyone |
+| Python | Comes by itself. By hand: [Windows](https://www.python.org/downloads/windows/), [Mac](https://www.python.org/downloads/macos/), [Linux](https://www.python.org/downloads/) | Only if the automatic setup fails |
 | Google app password | [2-Step Verification](https://support.google.com/accounts/answer/185839), then [App passwords](https://myaccount.google.com/apppasswords) | Gmail |
 | Outlook registration | [Microsoft Entra](https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade), once per copy ([steps](docs/GUIDE.md#outlook-one-time-setup)) | Outlook |
 | Tailscale on the computer | [Windows](https://tailscale.com/download/windows), [Mac](https://tailscale.com/download/mac), [Linux](https://tailscale.com/download/linux) | iPad, tablet, phone |
@@ -79,6 +86,7 @@ The computer must be on and JobFinder running. [More details](docs/GUIDE.md#use-
 ## What it does
 
 - **Searches public sources:** the Jobbörse of the German employment agency (all professions), Arbeitnow, and the job boards of companies you follow (Personio, Greenhouse, Lever, Ashby, Recruitee).
+- **Finds jobs, internships and dual study places.** Tick what you want in your profile and filter the list by kind.
 - **Explains every score.** It is counted from the words in your profile, and the reasons are listed. No black box.
 - **Fills in your letter template** in German or English and turns it into a PDF.
 - **Sends only when you press Send,** one application at a time, from your own address.

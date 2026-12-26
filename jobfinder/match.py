@@ -29,6 +29,9 @@ def score(job: dict, profile: dict) -> dict:
     if best:
         points += round(65 * best)
         reasons.append(f"Title fits: {name}" if best == 1 else f"Title partly fits: {name}")
+    elif job.get("field") in profile["titles"]:  # dual study places are often named after the degree, such as "BWL"
+        points += 35
+        reasons.append(f"Listed by the source for: {job['field']}")
     skills = [s for s in profile["skills"] if has(s, text)]
     if skills:
         points += min(35, 7 * len(skills))
@@ -38,6 +41,17 @@ def score(job: dict, profile: dict) -> dict:
         points -= 70
         reasons.append("You want to avoid: " + ", ".join(avoid))
     return {"score": max(0, min(100, points)), "reasons": reasons}
+
+
+KINDS = ("job", "internship", "dual")
+DUAL = re.compile(r"\bdual\w*\b.{0,25}studi|\bdual (study|degree)|\bduale[rs]? (bachelor|student)|verbundstudium|studium\s?plus|kooperative\w* .{0,12}studi|studium mit integrierter")
+INTERNSHIP = re.compile(r"praktik(um|ant)|\binternships?\b|\binterns?\b")
+
+
+def kind(title: str) -> str:
+    """An internship, a dual study place (degree and work at a company, "Duales Studium") or a normal job."""
+    t = title.casefold()
+    return "dual" if DUAL.search(t) else "internship" if INTERNSHIP.search(t) else "job"
 
 
 GERMAN = {"und", "der", "die", "das", "mit", "für", "wir", "sie", "ihre", "bei", "eine", "von", "zu", "auf", "ist", "als"}

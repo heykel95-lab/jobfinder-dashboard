@@ -49,6 +49,8 @@ def start_search(_) -> dict:
 def save_profile(b: dict) -> dict:
     for url in b.get("companies") or []:
         sources.board(str(url))
+    if "kinds" in b and (not isinstance(b["kinds"], list) or not b["kinds"] or set(map(str, b["kinds"])) - set(match.KINDS)):
+        raise ValueError("Choose at least one: jobs, internships or dual study places")
     p = store.save_profile(b)
     with store.LOCK:  # the match follows your profile
         jobs = store.jobs()

@@ -1,5 +1,5 @@
 'use strict';
-let S=null,page='home',openId='',filter={text:'',show:'open'},letterState={},drawn='',typing=false;
+let S=null,page='home',openId='',filter={text:'',show:'open',kind:''},letterState={},drawn='',typing=false;
 const el=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ICONS={home:'M4 11l8-7 8 7v9h-5v-6H9v6H4z',jobs:'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L21 21',applications:'M3 7h18v13H3zM9 7V4h6v3M3 12h18',profile:'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-9 16-9 16 0',mail:'M3 5h18v14H3zM3 6l9 7 9-7',tablet:'M5 3h14v18H5zM11 18h2',check:'M5 12.5l4.5 4.5L19 7.5'};
@@ -7,6 +7,7 @@ const icon=k=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[k]}"
 const PAGES={home:'Overview',jobs:'Jobs',applications:'Applications',profile:'Profile',mail:'Mailbox',tablet:'Devices'};
 const STATUS={new:'New',saved:'Saved',hidden:'Hidden',sending:'Sending',check:'Please check',applied:'Applied',interview:'Interview',offer:'Offer',rejected:'Rejected'};
 const KIND={rejection:'Rejection',interview:'Interview',receipt:'Received',reply:'Reply'};
+const KINDS={job:['Jobs','Job'],internship:['Internships (Praktikum)','Internship'],dual:['Duales Studium at companies','Duales Studium']};
 const SENT=['sending','check','applied','interview','offer','rejected'];
 const btn=(act,text,{id='',main=false,off=false}={})=>`<button type="button" class="btn${main?' main':''}" data-act="${act}" data-id="${esc(id)}" ${off?'disabled':''}>${text}</button>`;
 const link=(act,text,id='',bad=false)=>`<button type="button" class="link${bad?' bad':''}" data-act="${act}" data-id="${esc(id)}">${text}</button>`;
@@ -26,8 +27,9 @@ async function load(force=true){
  typing=false;draw();
 }
 const fit=j=>`<div class="fit${(j.fit?.score||0)>=60?' good':''}" title="How well it fits your profile">${j.fit?.score??'–'}</div>`;
+const kindPill=j=>KINDS[j.kind]&&j.kind!=='job'?' '+pill('',KINDS[j.kind][1]):'';
 const meta=j=>[j.company,j.location,j.posted,j.source].filter(Boolean).map(esc).join(' · ');
-const jobRow=j=>`<div class="job">${fit(j)}<div><button type="button" class="title" data-act="open" data-id="${j.id}">${esc(j.title)}</button><div class="muted small">${meta(j)}</div><div class="small">${esc((j.fit?.reasons||[]).join('. '))}</div></div>
+const jobRow=j=>`<div class="job">${fit(j)}<div><button type="button" class="title" data-act="open" data-id="${j.id}">${esc(j.title)}</button>${kindPill(j)}<div class="muted small">${meta(j)}</div><div class="small">${esc((j.fit?.reasons||[]).join('. '))}</div></div>
  <div class="actions">${j.status==='new'?btn('save','Save',{id:j.id}):pill(j.status,STATUS[j.status])}${j.status==='hidden'?link('unhide','Show again',j.id):['new','saved'].includes(j.status)?link('hide','Hide',j.id):''}</div></div>`;
 const searchBar=()=>S.search.running?`<div class="note info" role="status">${esc(S.search.text)} …</div>`:(S.search.text?`<div class="note info">${esc(S.search.text)}</div>`:'')+S.search.problems.map(p=>`<div class="note">${esc(p)}</div>`).join('');
 const best=rows=>[...rows].sort((a,b)=>(b.fit?.score||0)-(a.fit?.score||0)||(b.posted||'').localeCompare(a.posted||''));
@@ -41,18 +43,18 @@ const VIEWS={
   return `<div class="top"><div><h1>${p.first_name?'Hello '+esc(p.first_name):'Welcome to JobFinder'}</h1><div class="muted">${p.first_name?'Your job search at a glance':'Five short steps, then you are ready to apply.'}</div></div><div class="actions">${TOUR[tour-1]?'':btn('tourstart','Show the tour')}${btn('search','Search for jobs',{main:true,off:S.search.running||!p.titles.length})}</div></div>${searchBar()}
   <div class="stats">${stat(open.length,'open jobs','jobs')}${stat(sent.length,'applications','applications')}${stat(by(j=>['interview','offer'].includes(j.status)).length,'interviews and offers','applications')}${stat(by(j=>j.messages.length).length,'companies answered','applications')}</div>
   ${steps.every(s=>s[0])?'':`<section class="card"><h2>Getting started</h2><ul class="steps">${steps.map(([ok,t,to])=>`<li class="${ok?'done':''}"><div class="tick">${ok?icon('check'):''}</div><span>${t}</span>${ok?'':link('go','Open',to)}</li>`).join('')}</ul></section>`}
-  <div class="cols"><section class="card"><h2>Best matches</h2>${best(open).slice(0,5).map(j=>`<div class="job">${fit(j)}<div><button type="button" class="title" data-act="open" data-id="${j.id}">${esc(j.title)}</button><div class="muted small">${meta(j)}</div></div></div>`).join('')||'<p class="muted">Jobs appear here after your first search.</p>'}</section>
+  <div class="cols"><section class="card"><h2>Best matches</h2>${best(open).slice(0,5).map(j=>`<div class="job">${fit(j)}<div><button type="button" class="title" data-act="open" data-id="${j.id}">${esc(j.title)}</button>${kindPill(j)}<div class="muted small">${meta(j)}</div></div></div>`).join('')||'<p class="muted">Jobs appear here after your first search.</p>'}</section>
   <section class="card"><h2>Latest answers</h2>${news.map(m=>`<div class="mail"><div class="row"><button type="button" class="link" data-act="open" data-id="${m.j.id}">${esc(m.j.company)}</button>${pill(m.kind,KIND[m.kind])}</div><div>${esc(m.subject)}</div><div class="muted small">${esc(m.at)}</div></div>`).join('')||'<p class="muted">Answers from employers appear here once your mailbox is connected.</p>'}</section></div>`;
  },
  jobs(){
   const t=filter.text.toLowerCase(),show={open:j=>['new','saved'].includes(j.status),saved:j=>j.status==='saved',hidden:j=>j.status==='hidden'}[filter.show];
-  const rows=best(S.jobs.filter(show).filter(j=>!t||`${j.title} ${j.company} ${j.location}`.toLowerCase().includes(t)));
+  const rows=best(S.jobs.filter(show).filter(j=>!filter.kind||(j.kind||'job')===filter.kind).filter(j=>!t||`${j.title} ${j.company} ${j.location}`.toLowerCase().includes(t)));
   return `<div class="top"><div><h1>Jobs</h1><div class="muted">The number shows how well a job fits your profile, from 0 to 100.</div></div><div class="actions">${btn('addjob','Add a job')}${btn('search','Search for jobs',{main:true,off:S.search.running||!S.profile.titles.length})}</div></div>
   ${S.profile.titles.length?'':`<div class="note">Add the job titles you want to your profile first. ${link('go','Open profile','profile')}</div>`}${searchBar()}
-  <div class="filters"><input type="search" id="find" placeholder="Filter by title, company or place" aria-label="Filter" value="${esc(filter.text)}"><select id="show" aria-label="Show">${[['open','New and saved'],['saved','Saved'],['hidden','Hidden']].map(([k,l])=>`<option value="${k}" ${k===filter.show?'selected':''}>${l}</option>`).join('')}</select></div>
+  <div class="filters"><input type="search" id="find" placeholder="Filter by title, company or place" aria-label="Filter" value="${esc(filter.text)}"><select id="show" aria-label="Show">${[['open','New and saved'],['saved','Saved'],['hidden','Hidden']].map(([k,l])=>`<option value="${k}" ${k===filter.show?'selected':''}>${l}</option>`).join('')}</select><select id="kind" aria-label="Kind"><option value="">All kinds</option>${Object.entries(KINDS).map(([k,[l]])=>`<option value="${k}" ${k===filter.kind?'selected':''}>${l}</option>`).join('')}</select></div>
   <section class="card">${rows.slice(0,100).map(jobRow).join('')||'<p class="muted">No jobs here yet.</p>'}${rows.length>100?`<p class="muted">The best 100 of ${rows.length} are shown. Use the filter to find others.</p>`:''}</section>`;
  },
- addjob(){return `${link('go','Back to jobs','jobs')}<h1>Add a job</h1><p class="muted">For a job you found somewhere else.</p><form class="card grid" data-form="addjob">
+ addjob(){return `${link('go','Back to jobs','jobs')}<h1>Add a job</h1><p class="muted">For a job, an internship or a Duales Studium you found somewhere else.</p><form class="card grid" data-form="addjob">
   <label>Job title<input name="title" required></label><label>Company<input name="company" required></label><label>Place<input name="location"></label><label>Link<input name="url" type="url" placeholder="https://"></label>
   <label class="wide">Text of the ad<textarea name="description" rows="9"></textarea></label><div class="wide"><button class="btn main">Add job</button></div></form>`;},
  job(){
@@ -60,7 +62,7 @@ const VIEWS={
   const sent=SENT.includes(j.status),L=letterState[j.id]||={letter:j.letter,subject:'',lang:j.lang};
   const states=(sent?['applied','interview','offer','rejected']:['new','saved','applied','hidden']);if(!states.includes(j.status))states.unshift(j.status);
   return `${link('go',sent?'Back to applications':'Back to jobs',sent?'applications':'jobs')}
-  <div class="top"><div><h1>${esc(j.title)}</h1><div class="muted">${meta(j)}</div></div><div class="actions">${j.url?`<a class="btn" href="${esc(j.url)}" target="_blank" rel="noopener noreferrer">Open the ad</a>`:''}<label class="check">Status <select id="status" ${j.status==='sending'?'disabled':''}>${states.map(s=>`<option value="${s}" ${s===j.status?'selected':''} ${['sending','check'].includes(s)?'disabled':''}>${STATUS[s]}</option>`).join('')}</select></label></div></div>
+  <div class="top"><div><h1>${esc(j.title)}</h1><div class="muted">${meta(j)}${kindPill(j)}</div></div><div class="actions">${j.url?`<a class="btn" href="${esc(j.url)}" target="_blank" rel="noopener noreferrer">Open the ad</a>`:''}<label class="check">Status <select id="status" ${j.status==='sending'?'disabled':''}>${states.map(s=>`<option value="${s}" ${s===j.status?'selected':''} ${['sending','check'].includes(s)?'disabled':''}>${STATUS[s]}</option>`).join('')}</select></label></div></div>
   ${j.status==='check'?'<div class="note">It is not certain that this email went out. Look in the Sent folder of your mailbox, then set the status.</div>':''}
   <div class="cols"><div><section class="card"><div class="job">${fit(j)}<div><h3>Why this score</h3><div class="small">${(j.fit?.reasons||[]).map(esc).join('<br>')||'No words from your profile were found.'}</div></div></div></section>
   <section class="card"><h2>The ad</h2><div class="text">${esc(j.description)||'<span class="muted">The text is only on the employer\'s page.</span>'}</div></section></div>
@@ -77,7 +79,7 @@ const VIEWS={
   const p=S.profile,f=(k,l,x='')=>`<label>${l}<input name="${k}" value="${esc(p[k])}" ${x}></label>`,list=(k,l,h)=>`<label>${l}<small>${h}</small><textarea name="${k}">${esc(p[k].join('\n'))}</textarea></label>`;
   return `<div class="top"><div><h1>Profile</h1><div class="muted">Kept only on this computer${S.mail.provider==='demo'?', here in a temporary folder':', in '+esc(S.folder)}</div></div></div>
   <form data-form="profile"><section class="card"><h2>About you</h2><div class="grid">${f('first_name','First name','required')}${f('last_name','Last name','required')}${f('email','Email','type="email"')}${f('phone','Phone','type="tel"')}<div class="wide">${f('address','Address')}</div></div></section>
-  <section class="card"><h2>What you are looking for</h2><div class="grid">${list('titles','Job titles','One per line, for example Nurse or Project manager')}${list('skills','Your skills','One per line. They raise the score and appear in your letter')}${list('avoid','Words to avoid in the title','One per line, for example Intern')}${list('companies','Companies to follow','Careers links from Personio, Greenhouse, Lever, Ashby or Recruitee, one per line')}
+  <section class="card"><h2>What you are looking for</h2><fieldset><legend>Search for</legend>${Object.entries(KINDS).map(([k,[l]])=>`<label class="check"><input type="checkbox" name="kinds" value="${k}" ${p.kinds.includes(k)?'checked':''}>${l}</label>`).join('')}</fieldset><div class="grid">${list('titles','Job titles or fields','One per line, for example Nurse or Project manager. For internships and Duales Studium the field, for example Marketing or Maschinenbau')}${list('skills','Your skills','One per line. They raise the score and appear in your letter')}${list('avoid','Words to avoid in the title','One per line, for example Senior')}${list('companies','Companies to follow','Careers links from Personio, Greenhouse, Lever, Ashby or Recruitee, one per line')}
   ${f('city','City')}<label>Distance in km<input name="radius" type="number" min="0" max="200" value="${p.radius}"></label>
   <label class="check"><input type="checkbox" name="remote" ${p.remote?'checked':''}>Also remote jobs</label><label class="check"><input type="checkbox" name="everywhere" ${p.everywhere?'checked':''}>Search everywhere, not only near this city</label></div></section>
   <section class="card"><h2>Letter templates</h2><p class="muted">These words are filled in for each job: {title} {company} {name} {skills} {start}</p><div class="grid"><div class="wide">${f('start','Earliest start date','placeholder="1 March or immediately"')}</div><label>German<textarea name="letter_de" rows="13">${esc(S.templates.de)}</textarea></label><label>English<textarea name="letter_en" rows="13">${esc(S.templates.en)}</textarea></label></div></section>
@@ -123,7 +125,7 @@ const openJob=()=>S.jobs.find(j=>j.id===openId);
 const inMain=s=>document.querySelector('#main '+s);
 const TOUR=[
  {page:'profile',title:'Tell JobFinder about you',done:()=>S.profile.first_name&&S.profile.titles.length,
-  text:()=>'Fill in the marked fields one after the other. Write each job title and each skill on its own line. Then press <b>Save profile</b>.',
+  text:()=>'Fill in the marked fields one after the other. Write each job title and each skill on its own line. Tick internships or Duales Studium if you look for those. Then press <b>Save profile</b>.',
   at:()=>['first_name','last_name','email','titles','skills','city'].map(k=>inMain(`[name=${k}]`)).find(i=>i&&!i.value.trim())||inMain('form[data-form=profile] .btn.main')},
  {page:'profile',title:'Add your CV',done:()=>S.documents.length,text:()=>'Choose your CV as a PDF file. It is attached to your applications.',at:()=>inMain('#files')},
  {page:'mail',title:'Connect your email',done:()=>S.mail.provider,
@@ -197,7 +199,7 @@ const ACTIONS={
 };
 const lines=t=>t.split('\n').map(x=>x.trim()).filter(Boolean);
 const FORMS={
- async profile(d){const b=Object.fromEntries(d);for(const k of ['titles','skills','avoid','companies'])b[k]=lines(b[k]);b.radius=+b.radius||0;b.remote=d.has('remote');b.everywhere=d.has('everywhere');for(const k of ['de','en'])if(b['letter_'+k].replace(/\r/g,'').trim()===S.templates[k]&&!S.profile['letter_'+k])b['letter_'+k]='';await api('profile',b);await load();toast('Profile saved');},
+ async profile(d){const b=Object.fromEntries(d);for(const k of ['titles','skills','avoid','companies'])b[k]=lines(b[k]);b.radius=+b.radius||0;b.kinds=d.getAll('kinds');b.remote=d.has('remote');b.everywhere=d.has('everywhere');for(const k of ['de','en'])if(b['letter_'+k].replace(/\r/g,'').trim()===S.templates[k]&&!S.profile['letter_'+k])b['letter_'+k]='';await api('profile',b);await load();toast('Profile saved');},
  async addjob(d){await api('job/add',Object.fromEntries(d));typing=false;page='jobs';await load();toast('Job added');},
  async note(d){keepLetter();await api('job',{id:openId,note:d.get('note')});await load();toast('Note saved');},
  async google(d){await api('mail/google',Object.fromEntries(d));await load();toast('Google is connected');},
@@ -214,7 +216,7 @@ document.addEventListener('submit',e=>{const f=e.target.closest('[data-form]');i
 document.addEventListener('input',e=>{if(e.target.id==='find'){filter.text=e.target.value;const at=e.target.selectionStart;draw();const i=el('find');i.focus();try{i.setSelectionRange(at,at);}catch{}}else if(e.target.closest('form'))typing=true;});
 document.addEventListener('change',e=>{
  if(e.target.closest('form'))drawTour();
- if(e.target.id==='show'){filter.show=e.target.value;draw();}
+ if(e.target.id==='show'||e.target.id==='kind'){filter[e.target.id]=e.target.value;draw();}
  if(e.target.id==='status')run(null,()=>{keepLetter();return setJob(openId,{status:e.target.value});});
  if(e.target.id==='lang'){keepLetter();letterState[openId].lang=e.target.value;run(null,()=>api('job',{id:openId,lang:e.target.value}));}
  if(e.target.id==='files')run(null,async()=>{const unsaved=typing;for(const f of e.target.files){const data=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=no;r.readAsDataURL(f);});await api('document',{name:f.name,data});}toast('Document added');if(unsaved)toast('Document added. Save your profile to see it in the list.');else await load();});

@@ -46,6 +46,34 @@ def test_score_follows_the_profile():
     assert match.score({"title": "Cook", "description": "great restaurant"}, p)["score"] == 0
 
 
+def test_internships_and_dual_study_places(monkeypatch):
+    for title, kind in (("Duales Studium Maschinenbau (m/w/d)", "dual"), ("Dualer Student Informatik", "dual"), ("Praktikum im Marketing", "internship"), ("Marketing Intern", "internship"),
+                        ("International Sales Manager", "job"), ("Referent Interne Revision", "job"), ("Werkstudent Marketing", "job")):
+        assert match.kind(title) == kind, title
+    assert sources.make("A", "Marketing helper", "", "", "", "", "", "intern")["kind"] == "internship"
+    asked = []
+
+    def get(url, params=None, **kw):
+        if not params:
+            return Answer({"stellenangebotsBeschreibung": "Text"})
+        asked.append((params["was"], params["angebotsart"]))
+        rows = {1: [("1", "Marketing manager", "")], 34: [("2", "Praktikum Marketing", "")], 4: [("3", "Duales Studium (m/w/d)", "Marketing"), ("4", "Ausbildung Marketing", ""), ("5", "Duales Studium BWL", "BWL")]}[params["angebotsart"]]
+        return Answer({"ergebnisliste": [{"referenznummer": r, "stellenangebotsTitel": t, "studiengang": s, "firma": "A"} for r, t, s in rows]})
+    monkeypatch.setattr(sources, "_get", get)
+    monkeypatch.setattr(sources, "arbeitnow", lambda p: [sources.make("B", "Marketing Internship", "", "", "", "", "")])
+    monkeypatch.setattr(sources.time, "sleep", lambda s: None)
+    found, _ = sources.search({**store.PROFILE, "titles": ["Marketing"], "kinds": ["internship", "dual"]}, lambda t: None)
+    assert asked == [("Praktikum Marketing", 34), ("Duales Studium Marketing", 4)]
+    assert [(j["title"], j["kind"]) for j in found] == [("Praktikum Marketing", "internship"), ("Duales Studium (m/w/d): Marketing", "dual"), ("Duales Studium BWL", "dual"), ("Marketing Internship", "internship")]
+    found, _ = sources.search({**store.PROFILE, "titles": ["Marketing"]}, lambda t: None)
+    assert [j["title"] for j in found] == ["Marketing manager"]
+    with pytest.raises(ValueError, match="at least one"):
+        server.save_profile({"kinds": []})
+    p, place = {**store.PROFILE, "first_name": "Alex"}, {"title": "Duales Studium BWL", "company": "A", "kind": "dual"}
+    assert letters.subject(place, p, "de") == "Bewerbung: Duales Studium BWL – Alex" and "Ausschreibung „Duales Studium BWL“ bei A" in letters.draft(place, p, "de")
+    assert "Position Koch bei A" in letters.draft({"title": "Koch", "company": "A"}, p, "de")
+
+
 def test_the_tour_continues_where_you_stopped():
     store.save_profile({"tour": 3})
     server.save_profile({"first_name": "Alex"})
