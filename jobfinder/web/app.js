@@ -2,9 +2,9 @@
 let S=null,page='home',openId='',filter={text:'',show:'open'},letterState={},drawn='',typing=false;
 const el=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const ICONS={home:'M4 11l8-7 8 7v9h-5v-6H9v6H4z',jobs:'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L21 21',applications:'M3 7h18v13H3zM9 7V4h6v3M3 12h18',profile:'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-9 16-9 16 0',mail:'M3 5h18v14H3zM3 6l9 7 9-7',check:'M5 12.5l4.5 4.5L19 7.5'};
+const ICONS={home:'M4 11l8-7 8 7v9h-5v-6H9v6H4z',jobs:'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L21 21',applications:'M3 7h18v13H3zM9 7V4h6v3M3 12h18',profile:'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-9 16-9 16 0',mail:'M3 5h18v14H3zM3 6l9 7 9-7',tablet:'M5 3h14v18H5zM11 18h2',check:'M5 12.5l4.5 4.5L19 7.5'};
 const icon=k=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[k]}"/></svg>`;
-const PAGES={home:'Overview',jobs:'Jobs',applications:'Applications',profile:'Profile',mail:'Mailbox'};
+const PAGES={home:'Overview',jobs:'Jobs',applications:'Applications',profile:'Profile',mail:'Mailbox',tablet:'Devices'};
 const STATUS={new:'New',saved:'Saved',hidden:'Hidden',sending:'Sending',check:'Please check',applied:'Applied',interview:'Interview',offer:'Offer',rejected:'Rejected'};
 const KIND={rejection:'Rejection',interview:'Interview',receipt:'Received',reply:'Reply'};
 const SENT=['sending','check','applied','interview','offer','rejected'];
@@ -91,6 +91,16 @@ const VIEWS={
   return `<h1>Mailbox</h1><p class="muted">Connect one mailbox. Your applications are sent from it, and answers from employers are found in it.</p><div class="cols">
   <form class="card stack" data-form="google"><h2>Google</h2><ol><li>Turn on 2-Step Verification in your Google account.</li><li>Create an app password on <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer">myaccount.google.com/apppasswords</a>.</li><li>Paste the 16 letters here.</li></ol><label>Gmail address<input name="address" type="email" autocomplete="username" required></label><label>App password<small>Not your normal password</small><input name="password" type="password" autocomplete="off" required></label><div><button class="btn main">Connect Google</button></div></form>
   <section class="card stack"><h2>Outlook</h2><p>For outlook.com, hotmail.com and live.com. You sign in on Microsoft's own page.</p>${m.outlook_ready?`<div>${btn('outlook','Sign in with Microsoft',{main:true})}</div>`:`<div class="note">Outlook needs a free one-time setup in this copy. See docs/GUIDE.md, "Outlook: one-time setup".</div><form class="stack" data-form="client"><label>Application (client) ID<input name="client_id" required placeholder="00000000-0000-0000-0000-000000000000"></label><div><button class="btn">Save ID</button></div></form>`}</section></div>`;
+ },
+ tablet(){
+  const t=S.tablet,here=['localhost','127.0.0.1'].includes(location.hostname),out=(url,text)=>`<a href="${url}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+  const top='<h1>iPad, tablet and phone</h1><p class="muted">Use JobFinder on your other devices. It keeps running on your computer, and only your own devices can open it.</p>';
+  if(t.url)return `${top}<section class="card"><h2>Connected</h2><p>Scan this with the camera of your iPad or phone, or open the address there. Tailscale must be switched on in both places.</p><img class="qr" src="/tablet.svg" alt="QR code with the address"><p><a href="${esc(t.url)}">${esc(t.url)}</a></p><p class="muted">In Safari, press Share, then Add to Home Screen, to open it like an app. The computer must be on and JobFinder running.</p>${here?btn('tabletoff','Disconnect devices'):''}</section>`;
+  return `${top}${t.problem?`<div class="note">${esc(t.problem)}</div>`:''}<section class="card"><h2>Connect in three steps</h2><ol>
+   <li>Install the free program Tailscale on this computer (${out('https://tailscale.com/download/windows','Windows')}, ${out('https://tailscale.com/download/mac','Mac')}, ${out('https://tailscale.com/download/linux','Linux')}) and sign in.${t.installed?' <b>Installed.</b>':''}</li>
+   <li>Install the Tailscale app on your device (${out('https://apps.apple.com/app/tailscale/id1470499037','iPad and iPhone')}, ${out('https://play.google.com/store/apps/details?id=com.tailscale.ipn','Android')}) and sign in with the same account.</li>
+   <li>Press the button. The first time, Tailscale asks you to allow it once.</li></ol>
+   ${t.running?`<div class="note info" role="status">${t.link?`Tailscale needs your permission once: ${out(esc(t.link),'open the page and allow it')}. This continues by itself afterwards.`:'Connecting …'}</div>`:btn('tabletconnect','Connect my devices',{main:true,off:!t.installed||S.mail.provider==='demo'})}</section>`;
  }
 };
 function applyForm(j,L){
@@ -122,6 +132,7 @@ const ACTIONS={
  async pdf(id){const w=open('about:blank');try{keepLetter();await api('job',{id,letter:letterState[id].letter});w.location='/letter.pdf?id='+id;}catch(e){w?.close();throw e;}},
  async checkmail(){toast('Reading your mailbox');const {new:n}=await api('mail/check',{});await load();toast(n?`${n} new ${n===1?'answer':'answers'}`:'No new answers');},
  async outlook(){location.href=(await api('mail/outlook',{})).url;},
+ async tabletconnect(){await api('tablet/connect',{});await load();},async tabletoff(){await api('tablet/off',{});await load();toast('Your devices are disconnected');},
  async disconnect(){await api('mail/disconnect',{});await load();},
  async deldoc(name){if(!confirm(`Delete ${name}?`))return;await api('document/delete',{name});await load();}
 };

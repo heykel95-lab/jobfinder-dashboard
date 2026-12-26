@@ -6,22 +6,32 @@
 - [3. Find jobs](#3-find-jobs)
 - [4. Apply](#4-apply)
 - [5. Follow the answers](#5-follow-the-answers)
+- [Use it on an iPad, tablet or phone](#use-it-on-an-ipad-tablet-or-phone)
 - [Outlook: one-time setup](#outlook-one-time-setup)
 - [Backup, update and remove](#backup-update-and-remove)
 - [If something does not work](#if-something-does-not-work)
 
 ## Install and start
 
+| What | Where to get it | Needed for |
+|---|---|---|
+| JobFinder | [Download ZIP](https://github.com/heykel95-lab/jobfinder-dashboard/archive/refs/heads/main.zip) | Everyone |
+| Python 3.10 or newer | [Windows](https://www.python.org/downloads/windows/), [Mac](https://www.python.org/downloads/macos/), [Linux](https://www.python.org/downloads/) | Everyone |
+| Google app password | [2-Step Verification](https://support.google.com/accounts/answer/185839), then [App passwords](https://myaccount.google.com/apppasswords) | Gmail |
+| Outlook registration | [Microsoft Entra](https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade), once per copy ([steps](#outlook-one-time-setup)) | Outlook |
+| Tailscale on the computer | [Windows](https://tailscale.com/download/windows), [Mac](https://tailscale.com/download/mac), [Linux](https://tailscale.com/download/linux) | iPad, tablet, phone |
+| Tailscale on the device | [iPad and iPhone](https://apps.apple.com/app/tailscale/id1470499037), [Android](https://play.google.com/store/apps/details?id=com.tailscale.ipn) | iPad, tablet, phone |
+
 **Windows**
 
-1. Install Python 3.10 or newer from [python.org](https://www.python.org/downloads/). Tick **Add python.exe to PATH**.
-2. Download JobFinder (**Code**, then **Download ZIP**) and unpack it, for example to your Documents.
+1. Install [Python for Windows](https://www.python.org/downloads/windows/), version 3.10 or newer. Tick **Add python.exe to PATH**.
+2. [Download JobFinder](https://github.com/heykel95-lab/jobfinder-dashboard/archive/refs/heads/main.zip) and unpack it, for example to your Documents.
 3. Double-click `start.bat`. Windows may ask whether you trust the file, because it was downloaded: press **More info**, then **Run anyway**.
 
 **Mac and Linux**
 
-1. Install Python 3.10 or newer.
-2. Download and unpack JobFinder.
+1. Install [Python for Mac](https://www.python.org/downloads/macos/), version 3.10 or newer. On Linux, use the package manager; on Ubuntu and Debian: `sudo apt install python3 python3-venv`.
+2. [Download JobFinder](https://github.com/heykel95-lab/jobfinder-dashboard/archive/refs/heads/main.zip) and unpack it.
 3. Open a terminal in the folder and run `sh start.sh`.
 
 Your browser opens http://localhost:8770. Next time, start it the same way; it opens within a few seconds.
@@ -47,7 +57,7 @@ Press **Save profile**, then add your CV and certificates as PDF files under **D
 
 **Google.** JobFinder uses an app password: a separate password for one program that you can cancel at any time.
 
-1. Turn on [2-Step Verification](https://myaccount.google.com/signinoptions/two-step-verification) in your Google account.
+1. Turn on [2-Step Verification](https://support.google.com/accounts/answer/185839) in your Google account.
 2. Open [App passwords](https://myaccount.google.com/apppasswords), enter the name JobFinder and create one.
 3. Paste your Gmail address and the 16 letters on the Mailbox page.
 
@@ -79,6 +89,35 @@ If the employer wants its own form, press **Open the ad**, apply there and set t
 ## 5. Follow the answers
 
 On **Applications**, press **Check for answers**. New emails appear with the job. JobFinder suggests what they are, but it can be wrong, so read them. Then set the status to Interview, Offer or Rejected.
+
+## Use it on an iPad, tablet or phone
+
+![Devices page](images/devices.png)
+
+JobFinder can't be installed on an iPad or phone itself. It runs on your computer, and the device opens it through Tailscale, a private network between your own devices.
+
+**On the computer**
+
+1. Install Tailscale for [Windows](https://tailscale.com/download/windows), [Mac](https://tailscale.com/download/mac) or [Linux](https://tailscale.com/download/linux), open it and sign in. You can create an account with Google, Microsoft or Apple.
+2. On Linux only, allow your user to share: `sudo tailscale set --operator=$USER`
+
+**On the iPad, tablet or phone**
+
+3. Install Tailscale from the [App Store](https://apps.apple.com/app/tailscale/id1470499037) (iPad, iPhone) or [Google Play](https://play.google.com/store/apps/details?id=com.tailscale.ipn) (Android).
+4. Open it, sign in with **the same account** and switch it on.
+
+**Connect**
+
+5. In JobFinder on the computer, open **Devices** and press **Connect my devices**. The first time, a link may appear: open it and allow HTTPS and Serve for your network. JobFinder then continues by itself.
+6. Scan the code with the camera of your device.
+7. To open it like an app: in Safari press **Share**, then **Add to Home Screen**; in Chrome on Android open the menu and press **Add to Home screen**.
+
+Good to know:
+
+- The computer must be on, not asleep, and JobFinder must be running.
+- Connect Outlook on the computer. Everything else works on the device too.
+- Only devices signed in with your Tailscale account can open JobFinder. **Disconnect devices** ends it.
+- With HTTPS switched on, the name of your computer in Tailscale appears in a public list of certificates. Rename the computer in Tailscale first if its name says something about you.
 
 ## Outlook: one-time setup
 
@@ -117,4 +156,5 @@ To keep the data somewhere else, set `JOBFINDER_HOME` to another folder.
 | No jobs are found | Use shorter job titles, add variants, or increase the distance |
 | A company link is not accepted | Open one of its job ads and copy that link; only the five boards above work |
 | A job shows **Please check** | The connection broke while sending. Look in your Sent folder, then set the status |
+| The iPad cannot open the address | Check that Tailscale is on in both places with the same account, the computer is awake and JobFinder is running |
 | No password store on Linux | Install GNOME Keyring or KWallet |

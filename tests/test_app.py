@@ -6,7 +6,7 @@ import threading
 
 import pytest
 
-from jobfinder import letters, mail, match, server, sources, store
+from jobfinder import letters, mail, match, server, sources, store, tablet
 
 
 @pytest.fixture(autouse=True)
@@ -23,6 +23,7 @@ def safe(tmp_path, monkeypatch):
         monkeypatch.setattr(mail.requests, name, offline)
     monkeypatch.setattr(mail.imaplib, "IMAP4_SSL", offline)
     monkeypatch.setattr(mail.smtplib, "SMTP_SSL", offline)
+    monkeypatch.setattr(tablet, "exe", lambda: None)
     return vault
 
 
@@ -206,8 +207,42 @@ def test_the_page_only_answers_this_computer(monkeypatch):
         assert ask("POST", "/api/profile", {"city": "Kiel"})[0] == 200 and store.profile()["city"] == "Kiel"
         assert ask("POST", "/api/document", {"name": "CV.pdf", "data": base64.b64encode(b"%PDF-1").decode()})[0] == 200
         assert ask("GET", "/document?name=CV.pdf") == (200, b"%PDF-1") and ask("GET", "/document?name=../profile.json")[0] == 400
+        # your own iPad through Tailscale, and nobody else
+        ipad = {"Host": "pc.tail1.ts.net:8443", "Tailscale-User-Login": "me@example.com", "X-Forwarded-For": "100.64.0.2"}
+        assert ask("GET", "/api/state", **ipad)[0] == 403  # not connected yet
+        tablet._save({"host": "pc.tail1.ts.net", "login": "me@example.com"})
+        web = {**ipad, "Origin": "https://pc.tail1.ts.net:8443"}
+        assert ask("GET", "/api/state", **ipad)[0] == 200 and ask("POST", "/api/profile", {"city": "Ulm"}, **web)[0] == 200
+        for bad in ({"Tailscale-User-Login": "other@example.com"}, {"Host": f"localhost:{srv.server_port}"}, {"Host": "evil.example"}):
+            assert ask("GET", "/api/state", **{**ipad, **bad})[0] == 403
+        assert ask("POST", "/api/profile", {"city": "X"}, **ipad)[0] == 403 and ask("POST", "/api/profile", {"city": "X"}, **{**web, "Origin": "https://evil.example"})[0] == 403
+        assert ask("POST", "/api/tablet/off", {}, **web)[0] == 400 and b"<svg" in ask("GET", "/tablet.svg")[1]
+        assert ask("POST", "/api/tablet/off", {})[0] == 200 and ask("GET", "/api/state", **ipad)[0] == 403
         assert ask("POST", "/api/erase", {"sure": "no"})[0] == 400 and ask("POST", "/api/erase", {"sure": "DELETE"})[0] == 200
         assert store.profile() == store.PROFILE and store.documents() == []
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_tailscale_connects_without_replacing_another_program(monkeypatch):
+    status = {"BackendState": "Running", "Self": {"DNSName": "PC.tail1.ts.net.", "UserID": 7}, "User": {"7": {"LoginName": "me@example.com"}}}
+    assert tablet.me(status) == {"host": "pc.tail1.ts.net", "login": "me@example.com"}
+    with pytest.raises(ValueError, match="not signed in"):
+        tablet.me({**status, "BackendState": "NeedsLogin"})
+    shared = {"Web": {"pc.tail1.ts.net:443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:1"}}}}}
+    started = []
+
+    class Process:
+        def __init__(self, args, **kw): started.append(args); self.stdout = ["Available within your tailnet"]
+        def wait(self): return 0
+        def kill(self): pass
+    monkeypatch.setattr(tablet, "exe", lambda: "tailscale")
+    monkeypatch.setattr(tablet, "_run", lambda *a: json.dumps(status if a[0] == "status" else shared))
+    monkeypatch.setattr(tablet.subprocess, "Popen", Process)
+    tablet.connect(8770)
+    assert started == [["tailscale", "serve", "--bg", "--https=8443", "http://127.0.0.1:8770"]] and tablet.host() == "pc.tail1.ts.net:8443"
+    shared["Web"]["pc.tail1.ts.net:8443"] = {"Handlers": {"/": {"Proxy": "http://127.0.0.1:9"}}}
+    with pytest.raises(ValueError, match="Another program"):
+        tablet.connect(8770)
+    assert len(started) == 1

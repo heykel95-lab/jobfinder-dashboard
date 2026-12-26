@@ -3,7 +3,7 @@ import datetime as dt
 import os
 import tempfile
 
-from . import letters, mail, match, sources, store
+from . import letters, mail, match, sources, store, tablet
 
 
 def day(n: int) -> str:
@@ -43,6 +43,7 @@ def start() -> None:
     mail._save(provider="demo", address="alex.sample@example.com", checked=store.now())
     sources.search = lambda profile, say=print: ([], ["This is the demo: no real search is started"])
     mail.check = lambda: 0
+    tablet.start = lambda port: None
 
     def nothing(*_):
         raise mail.NotSent("this is the demo")

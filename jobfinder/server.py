@@ -8,11 +8,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
 
-from . import letters, mail, match, sources, store
+from . import letters, mail, match, sources, store, tablet
 
 PORT = 8770
 WEB = Path(__file__).parent / "web"
-FILES = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"), "/style.css": ("style.css", "text/css")}
+FILES = {"/": ("index.html", "text/html"), "/icon.png": ("icon.png", "image/png"), "/app.js": ("app.js", "text/javascript"), "/style.css": ("style.css", "text/css")}
 SEARCH = {"running": False, "text": "", "problems": []}
 SEND_LOCK = threading.Lock()
 
@@ -20,7 +20,7 @@ SEND_LOCK = threading.Lock()
 def state() -> dict:
     p = store.profile()
     return {"profile": p, "templates": {k: p[f"letter_{k}"] or letters.TEMPLATE[k] for k in ("de", "en")}, "jobs": list(store.jobs().values()),
-            "documents": store.documents(), "mail": mail.status(), "search": SEARCH, "folder": str(store.home())}
+            "documents": store.documents(), "mail": mail.status(), "search": SEARCH, "tablet": tablet.snapshot(), "folder": str(store.home())}
 
 
 def run_search() -> None:
@@ -142,6 +142,7 @@ def erase(b: dict) -> dict:
     if SEARCH["running"]:
         raise ValueError("Wait until the search is finished")
     mail.disconnect()
+    tablet.off()
     store.erase()
     return {}
 
@@ -157,7 +158,11 @@ POSTS = {"/api/profile": save_profile, "/api/search": start_search, "/api/job": 
          "/api/document": upload, "/api/document/delete": lambda b: store.document(str(b.get("name"))).unlink() or {}, "/api/erase": erase,
          "/api/mail/google": lambda b: mail.connect_google(b.get("address"), b.get("password")) or {}, "/api/mail/client": set_client,
          "/api/mail/outlook": lambda b: {"url": mail.outlook_start(f"http://localhost:{PORT}/oauth")},
+         "/api/tablet/connect": lambda b: tablet.start(PORT) or {}, "/api/tablet/off": lambda b: tablet.off() or {},
          "/api/mail/disconnect": lambda b: mail.disconnect() or {}, "/api/mail/check": lambda b: {"new": mail.check()}}
+
+
+ONLY_HERE = ("/api/tablet/connect", "/api/tablet/off", "/api/mail/outlook")  # these end on this computer
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -167,17 +172,24 @@ class Handler(BaseHTTPRequestHandler):
     def reply(self, code: int, body=b"", kind="application/json", **head):
         data = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode()
         self.send_response(code)
-        for k, v in {"Content-Type": kind + ("" if "pdf" in kind else "; charset=utf-8"), "Content-Length": str(len(data)), "Cache-Control": "no-store",
+        for k, v in {"Content-Type": kind + ("" if "pdf" in kind or "png" in kind else "; charset=utf-8"), "Content-Length": str(len(data)), "Cache-Control": "no-store",
                      "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Frame-Options": "SAMEORIGIN",
                      "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'self'", **head}.items():
             self.send_header(k, v)
         self.end_headers()
         self.wfile.write(data)
 
+    def remote(self) -> bool:
+        """Passed on by Tailscale, whatever address the request names."""
+        return any(k.lower().startswith(("x-forwarded-", "tailscale-")) for k in self.headers)
+
     def allowed(self) -> bool:
-        """Other web pages must not reach this one (also not through a changed DNS name)."""
-        hosts = {f"localhost:{PORT}", f"127.0.0.1:{PORT}"}
+        """Other web pages must not reach this one (also not through a changed DNS name). From other devices only you."""
         origin = self.headers.get("Origin")
+        if self.remote():
+            name = self.headers.get("Host")
+            return tablet.allowed(name, self.headers.get("Tailscale-User-Login")) and (origin == f"https://{name}" or not origin and self.command == "GET")
+        hosts = {f"localhost:{PORT}", f"127.0.0.1:{PORT}"}
         return self.headers.get("Host") in hosts and (not origin or origin in {"http://" + h for h in hosts})
 
     def do_GET(self):
@@ -191,6 +203,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, (WEB / name).read_bytes(), kind)
             if u.path == "/api/state":
                 return self.reply(200, state())
+            if u.path == "/tablet.svg":
+                return self.reply(200, tablet.qr(), "image/svg+xml")
             if u.path == "/letter.pdf":
                 j = store.job(q.get("id"))
                 return self.reply(200, letters.pdf(j, store.profile(), j["lang"], j["letter"]), "application/pdf")
@@ -216,6 +230,8 @@ class Handler(BaseHTTPRequestHandler):
             if not action or size > 15_000_000:
                 return self.reply(404 if not action else 413, {"error": "Not found" if not action else "This file is too large (at most 10 MB)"})
             body = json.loads(self.rfile.read(size) or b"{}")
+            if self.path in ONLY_HERE and self.remote():
+                raise ValueError("Please do this on the computer where JobFinder runs")
             if not isinstance(body, dict):
                 raise ValueError("Invalid request")
             self.reply(200, action(body))
