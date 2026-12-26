@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# personal data never belongs here; it lives in your own JobFinder folder (see README)
+/data/
+*.pdf
+profile.json
+jobs.json
+settings.json
+.env
