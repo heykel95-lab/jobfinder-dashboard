@@ -23,7 +23,7 @@ async function load(force=true){
  S=await api('state');
  const key=JSON.stringify([S,page,openId]);
  if(!force&&(key===drawn||typing))return; // a refresh never interrupts your typing
- drawn=key;typing=false;draw();
+ typing=false;draw();
 }
 const fit=j=>`<div class="fit${(j.fit?.score||0)>=60?' good':''}" title="How well it fits your profile">${j.fit?.score??'–'}</div>`;
 const meta=j=>[j.company,j.location,j.posted,j.source].filter(Boolean).map(esc).join(' · ');
@@ -38,7 +38,7 @@ const VIEWS={
   const steps=[[p.first_name&&p.titles.length,'Tell JobFinder who you are and which jobs you want','profile'],[S.documents.length,'Add your CV as a PDF','profile'],[S.mail.provider,'Connect your Google or Outlook mailbox','mail'],[S.jobs.length,'Search for jobs','jobs'],[sent.length,'Send your first application','jobs']];
   const news=S.jobs.flatMap(j=>j.messages.map(m=>({...m,j}))).sort((a,b)=>b.at.localeCompare(a.at)).slice(0,4);
   const stat=(n,label,to)=>`<button type="button" class="card stat" data-act="go" data-id="${to}"><b>${n}</b>${label}</button>`;
-  return `<div class="top"><div><h1>${p.first_name?'Hello '+esc(p.first_name):'Welcome to JobFinder'}</h1><div class="muted">${p.first_name?'Your job search at a glance':'Five short steps, then you are ready to apply.'}</div></div>${btn('search','Search for jobs',{main:true,off:S.search.running||!p.titles.length})}</div>${searchBar()}
+  return `<div class="top"><div><h1>${p.first_name?'Hello '+esc(p.first_name):'Welcome to JobFinder'}</h1><div class="muted">${p.first_name?'Your job search at a glance':'Five short steps, then you are ready to apply.'}</div></div><div class="actions">${TOUR[tour-1]?'':btn('tourstart','Show the tour')}${btn('search','Search for jobs',{main:true,off:S.search.running||!p.titles.length})}</div></div>${searchBar()}
   <div class="stats">${stat(open.length,'open jobs','jobs')}${stat(sent.length,'applications','applications')}${stat(by(j=>['interview','offer'].includes(j.status)).length,'interviews and offers','applications')}${stat(by(j=>j.messages.length).length,'companies answered','applications')}</div>
   ${steps.every(s=>s[0])?'':`<section class="card"><h2>Getting started</h2><ul class="steps">${steps.map(([ok,t,to])=>`<li class="${ok?'done':''}"><div class="tick">${ok?icon('check'):''}</div><span>${t}</span>${ok?'':link('go','Open',to)}</li>`).join('')}</ul></section>`}
   <div class="cols"><section class="card"><h2>Best matches</h2>${best(open).slice(0,5).map(j=>`<div class="job">${fit(j)}<div><button type="button" class="title" data-act="open" data-id="${j.id}">${esc(j.title)}</button><div class="muted small">${meta(j)}</div></div></div>`).join('')||'<p class="muted">Jobs appear here after your first search.</p>'}</section>
@@ -115,17 +115,76 @@ function keepLetter(){
  if(f.elements.letter)L.letter=d.get('letter');
  if(f.elements.to)Object.assign(L,{to:d.get('to'),subject:d.get('subject'),docs:d.getAll('doc')});
 }
+// The first-use tour: a card that points at the real button, and moves on by itself once the step is done.
+// profile.tour is 0 before it was offered, then the step, and OVER when finished or skipped.
+const OVER=200;
+let tour=null,wasDone=false,pointed='',saved=Promise.resolve();
+const openJob=()=>S.jobs.find(j=>j.id===openId);
+const inMain=s=>document.querySelector('#main '+s);
+const TOUR=[
+ {page:'profile',title:'Tell JobFinder about you',done:()=>S.profile.first_name&&S.profile.titles.length,
+  text:()=>'Fill in the marked fields one after the other. Write each job title and each skill on its own line. Then press <b>Save profile</b>.',
+  at:()=>['first_name','last_name','email','titles','skills','city'].map(k=>inMain(`[name=${k}]`)).find(i=>i&&!i.value.trim())||inMain('form[data-form=profile] .btn.main')},
+ {page:'profile',title:'Add your CV',done:()=>S.documents.length,text:()=>'Choose your CV as a PDF file. It is attached to your applications.',at:()=>inMain('#files')},
+ {page:'mail',title:'Connect your email',done:()=>S.mail.provider,
+  text:()=>'Choose <b>one</b>: Google or Outlook, and follow its short list. Google is quicker. Your applications are then sent from your own address.',at:()=>inMain('.cols')},
+ {page:'jobs',title:'Find jobs',done:()=>S.jobs.length&&!S.search.running,
+  text:()=>S.search.running?'JobFinder is searching. This can take a minute.':S.search.text&&!S.jobs.length?'Nothing was found. Try a shorter job title or a larger distance in your profile, or press <b>Add a job</b> for one you found yourself.':'Press <b>Search for jobs</b>.',
+  at:()=>S.search.running?inMain('.note.info'):inMain('[data-act=search]')},
+ {page:'jobs',title:'Choose a job',done:()=>page==='job',
+  text:()=>S.jobs.length?'The best matches are at the top. Press the title of a job you like.':'There are no jobs here yet. Go back one step to search, or press <b>Add a job</b>.',at:()=>inMain('.job .title')||inMain('[data-act=addjob]')},
+ {page:'job',title:'Write the letter',done:()=>letterState[openId]?.letter,text:()=>'Choose the language, then press <b>Write the letter</b>. JobFinder fills in your template.',at:()=>inMain('[data-act=draft]')},
+ {page:'job',title:'Read the letter',text:()=>inMain('[name=letter]')?'Read it and change what you like, so that it fits you and this job. <b>Preview PDF</b> shows how the employer sees it. Press <b>Next</b> when it is right.':'Press <b>Write the letter</b> first.',at:()=>inMain('[name=letter]')||inMain('[data-act=draft]')},
+ {page:'job',title:'Send your first application',done:()=>['applied','interview','offer','rejected'].includes(openJob()?.status),
+  text:()=>!S.mail.provider?'To send by email, connect your mailbox first. You can also send the letter yourself and set the status to <b>Applied</b>.'
+   :!inMain('[name=letter]')?'Press <b>Write the letter</b> first.'
+   :'Check the address and the ticked documents, then press <b>Send application</b>. This sends a <b>real email</b> to the employer, after you confirm. If the ad has no address, apply on the employer\'s page and set the status to <b>Applied</b>.',
+  at:()=>!inMain('[name=letter]')?inMain('[data-act=draft]'):!S.mail.provider?inMain('[data-act=go][data-id=mail]'):!inMain('[name=to]')?.value.trim()?inMain('[name=to]'):inMain('form[data-form=apply] .btn.main:not([data-act])')},
+ {page:'applications',title:'See the answers',text:()=>'Everything you sent is listed here. Press <b>Check for answers</b> now and then: replies from employers appear on the job.',at:()=>inMain('.top .btn')},
+ {page:'tablet',title:'Use it on your iPad or phone',done:()=>S.tablet.url,
+  text:()=>S.tablet.url?'Scan the code with the camera of your iPad or phone. Tailscale must be on there, with the same account.':S.tablet.running?'Wait a moment. If a link appears, open it and allow the connection once.'
+   :S.tablet.installed?'Install Tailscale on your iPad or phone too and sign in with the same account. Then press <b>Connect my devices</b>.':'Install Tailscale on this computer and sign in. Then do the same on your iPad or phone. You can also skip this and come back later.',
+  at:()=>inMain('.qr')||inMain('.note.info')||(S.tablet.installed?inMain('[data-act=tabletconnect]'):inMain('ol li'))},
+ {title:'You are ready',text:()=>'From now on: search, open a job, send, and check for answers. You can start this tour again on <b>Overview</b>.',at:()=>null}
+];
+function setTour(n){
+ tour=n;pointed='';wasDone=!!TOUR[n-1]?.done?.();S.profile.tour=n;drawn=JSON.stringify([S,page,openId]);
+ saved=saved.then(()=>api('profile',{tour:n})).catch(e=>toast(e.message,true)); // one after the other
+ if(typing)drawTour();else draw(); // never throw away what you are typing
+}
+function drawTour(){
+ const box=el('tour'),step=TOUR[tour-1],offer=tour===0&&!S.profile.first_name;
+ document.querySelectorAll('.here').forEach(x=>x.classList.remove('here'));
+ box.hidden=!step&&!offer;document.body.classList.toggle('touring',!box.hidden);
+ if(box.hidden)return;
+ const put=html=>{if(box.dataset.html!==html){box.dataset.html=html;box.innerHTML=html;}}; // unchanged text is not read out again
+ if(offer)return put(`<h2>New here?</h2><p>A short tour shows you what to press: your profile, your email, your first application, and your iPad or phone.</p><div class="actions">${btn('tourstart','Start the tour',{main:true})}${link('tourend','Not now')}</div>`);
+ const done=!!step.done?.();
+ if(done&&!wasDone)return setTour(tour+1);
+ wasDone=done;
+ const there=!step.page||page===step.page,list=step.page==='job'?'jobs':step.page;
+ let target=there?step.at():page==='jobs'&&list==='jobs'?inMain('.job .title'):document.querySelector(`#nav [data-id=${list}]`);
+ const text=there?step.text():page==='jobs'&&list==='jobs'?'Press the title of a job to open it.':`Press <b>${PAGES[list]}</b> in the menu.`;
+ const last=tour===TOUR.length;
+ put(`<div class="row"><span class="muted small">Step ${tour} of ${TOUR.length}</span>${last?'':link('tourend','End tour')}</div><h2>${step.title}</h2>${done&&there?'<p class="ok">Done.</p>':''}<p>${text}</p><div class="actions">${tour>1?btn('tourback','Back'):''}${last?btn('tourend','Finish',{main:true}):btn('tournext',done||!step.done?'Next':'Skip step',{main:done||!step.done})}</div>`);
+ if(!target)return;
+ target.classList.add('here');
+ const spot=tour+page+(target.name||target.dataset.act||target.className);
+ if(spot!==pointed){pointed=spot;if(there)target.scrollIntoView({block:target.offsetHeight>innerHeight/2?'start':'center'});}
+}
 function draw(){
+ tour??=S.profile.tour;drawn=JSON.stringify([S,page,openId]);
  el('demo').hidden=S.mail.provider!=='demo';
  el('nav').innerHTML=Object.entries(PAGES).map(([k,t])=>`<button type="button" data-act="go" data-id="${k}" ${page===k||(page==='job'&&k==='jobs')||(page==='addjob'&&k==='jobs')?'aria-current="page"':''}>${icon(k)}${t}</button>`).join('');
- el('main').innerHTML=VIEWS[page]();document.title=(PAGES[page]||'Job')+' · JobFinder';
+ el('main').innerHTML=VIEWS[page]();document.title=(PAGES[page]||'Job')+' · JobFinder';drawTour();
 }
 function go(to,id=''){
  if(typing&&['profile','addjob'].includes(page)&&!confirm('Leave without saving?'))return;
- keepLetter();page=to;openId=id;typing=false;scrollTo(0,0);draw();el('main').focus({preventScroll:true});
+ keepLetter();page=to;openId=id;typing=false;pointed='';scrollTo(0,0);draw();el('main').focus({preventScroll:true});
 }
 const setJob=(id,fields)=>api('job',{id,...fields}).then(()=>load());
 const ACTIONS={
+ tourstart(){setTour(1);},tournext(){setTour(tour+1);},tourback(){setTour(tour-1);},tourend(){setTour(OVER);},
  go:id=>go(id),open:id=>go('job',id),addjob:()=>go('addjob'),save:id=>setJob(id,{status:'saved'}),hide:id=>setJob(id,{status:'hidden'}),unhide:id=>setJob(id,{status:'new'}),
  async search(){await api('search',{});await load();},
  async draft(id){const lang=el('lang').value;keepLetter();if(letterState[id].letter&&!confirm('Replace the letter with a new one from your template?'))return;const d=await api('draft',{id,lang});Object.assign(letterState[id],d,{lang});await api('job',{id,letter:d.letter});await load();},
@@ -143,7 +202,7 @@ const FORMS={
  async note(d){keepLetter();await api('job',{id:openId,note:d.get('note')});await load();toast('Note saved');},
  async google(d){await api('mail/google',Object.fromEntries(d));await load();toast('Google is connected');},
  async client(d){await api('mail/client',Object.fromEntries(d));await load();},
- async erase(d){await api('erase',Object.fromEntries(d));letterState={};page='home';await load();toast('Everything was deleted');},
+ async erase(d){await api('erase',Object.fromEntries(d));letterState={};page='home';tour=null;await load();toast('Everything was deleted');},
  async apply(){keepLetter();const id=openId,L=letterState[id];if(!L.letter)return;if(!confirm(`Send this application to ${L.to||'(no address)'}?`))return;await api('send',{id,letter:L.letter,to:L.to,subject:L.subject,documents:L.docs});await load();toast('Application sent');}
 };
 async function run(source,work){
@@ -154,6 +213,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
 document.addEventListener('submit',e=>{const f=e.target.closest('[data-form]');if(f){e.preventDefault();run(e.submitter,()=>FORMS[f.dataset.form](new FormData(f)));}});
 document.addEventListener('input',e=>{if(e.target.id==='find'){filter.text=e.target.value;const at=e.target.selectionStart;draw();const i=el('find');i.focus();try{i.setSelectionRange(at,at);}catch{}}else if(e.target.closest('form'))typing=true;});
 document.addEventListener('change',e=>{
+ if(e.target.closest('form'))drawTour();
  if(e.target.id==='show'){filter.show=e.target.value;draw();}
  if(e.target.id==='status')run(null,()=>{keepLetter();return setJob(openId,{status:e.target.value});});
  if(e.target.id==='lang'){keepLetter();letterState[openId].lang=e.target.value;run(null,()=>api('job',{id:openId,lang:e.target.value}));}

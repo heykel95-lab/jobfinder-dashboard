@@ -13,7 +13,8 @@ from pathlib import Path
 LOCK = threading.RLock()
 STATUSES = ("new", "saved", "hidden", "sending", "check", "applied", "interview", "offer", "rejected")
 PROFILE = {"first_name": "", "last_name": "", "email": "", "phone": "", "address": "", "links": [], "titles": [], "skills": [], "avoid": [],
-           "city": "", "radius": 30, "everywhere": False, "remote": True, "companies": [], "start": "", "letter_de": "", "letter_en": ""}
+           "city": "", "radius": 30, "everywhere": False, "remote": True, "companies": [], "start": "", "letter_de": "", "letter_en": "",
+           "tour": 0}
 
 
 def home() -> Path:

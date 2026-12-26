@@ -46,6 +46,12 @@ The first start takes about a minute. Then your browser opens **http://localhost
 
 ## Use it
 
+A tour starts the first time you open JobFinder. It points at the right button, step by step: your profile, your mailbox, your first application, and your iPad or phone. You can stop it at any time and start it again with **Show the tour** on the Overview page.
+
+![The tour points at the next field](docs/images/tour.png)
+
+In short:
+
 1. **Profile:** enter your name, the job titles you want, your skills and your city. Add your CV as a PDF.
 2. **Mailbox:** connect Google or Outlook.
 3. **Jobs:** press **Search for jobs**. Open a job to see the ad and why it got its score.

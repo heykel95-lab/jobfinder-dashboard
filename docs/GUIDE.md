@@ -6,6 +6,7 @@
 - [3. Find jobs](#3-find-jobs)
 - [4. Apply](#4-apply)
 - [5. Follow the answers](#5-follow-the-answers)
+- [The tour](#the-tour)
 - [Use it on an iPad, tablet or phone](#use-it-on-an-ipad-tablet-or-phone)
 - [Outlook: one-time setup](#outlook-one-time-setup)
 - [Backup, update and remove](#backup-update-and-remove)
@@ -37,6 +38,17 @@
 Your browser opens http://localhost:8770. Next time, start it the same way; it opens within a few seconds.
 
 To look around first, start it as `.\start.bat --demo` (Windows) or `sh start.sh --demo` in a terminal. The demo uses invented data and sends nothing.
+
+## The tour
+
+![The tour points at the next field](images/tour.png)
+
+The first time, JobFinder offers a tour. Press **Start the tour** and follow the orange frame: it marks the field or button to use next, and the tour moves on when a step is done.
+
+- **Skip step** goes on without doing a step, for example when you want to connect your mailbox later.
+- **End tour** stops it. **Show the tour** on the Overview page starts it again.
+- If you close JobFinder in between, the tour continues at the same step.
+- The tour never sends anything by itself. You press **Send application** and confirm.
 
 ## 1. Your profile
 

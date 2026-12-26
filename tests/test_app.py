@@ -46,6 +46,14 @@ def test_score_follows_the_profile():
     assert match.score({"title": "Cook", "description": "great restaurant"}, p)["score"] == 0
 
 
+def test_the_tour_continues_where_you_stopped():
+    store.save_profile({"tour": 3})
+    server.save_profile({"first_name": "Alex"})
+    assert store.profile()["tour"] == 3
+    store.erase()
+    assert store.profile()["tour"] == 0
+
+
 def test_same_job_from_two_sources_is_added_once_and_damaged_files_stay():
     j = sources.make("A", "Cook", "Kiel", "https://a.example/1", "", "", "x")
     assert store.add([j, {**j, "url": "https://b.example/2"}]) == 1
