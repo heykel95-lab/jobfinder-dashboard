@@ -148,9 +148,9 @@ def erase(b: dict) -> dict:
 
 
 def set_client(b: dict) -> dict:
-    if not re.fullmatch(r"[0-9a-fA-F-]{36}", b.get("client_id") or ""):
+    if not re.fullmatch(r"[0-9a-fA-F-]{36}", str(b.get("client_id") or "").strip()):
         raise ValueError("An application (client) ID looks like 00000000-0000-0000-0000-000000000000")
-    mail._save(microsoft_client_id=b["client_id"])
+    mail._save(microsoft_client_id=b["client_id"].strip())
     return {}
 
 

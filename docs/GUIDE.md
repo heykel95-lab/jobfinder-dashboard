@@ -121,14 +121,15 @@ Good to know:
 
 ## Outlook: one-time setup
 
-Microsoft requires every program that uses Outlook to be registered once. Whoever shares JobFinder can do this for everyone. It needs a Microsoft account with an Entra directory; Microsoft may ask you to create one.
+Microsoft asks for a free ID before a program may use Outlook. You create it once; after that you only sign in. The same steps are on the **Mailbox** page. It needs a Microsoft account with an Entra directory; Microsoft may ask you to create one.
 
 1. Open [App registrations](https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade) and press **New registration**.
 2. Name: `JobFinder`. Account types: the option that includes **personal Microsoft accounts**.
 3. Redirect URI: choose **Public client/native (mobile & desktop)** and enter `http://localhost/oauth`.
-4. Press **Register** and copy the **Application (client) ID**.
-5. Under **API permissions**, add these delegated permissions of Microsoft Graph: `User.Read`, `Mail.ReadWrite`, `Mail.Send`, `offline_access`.
-6. Paste the ID on the Mailbox page. To set it for everyone, put it into `jobfinder/config.json` instead.
+4. Press **Register**, copy the **Application (client) ID**, paste it on the Mailbox page and press **Save ID**.
+5. Press **Sign in with Microsoft** and accept the permissions.
+
+To share your own copy with a ready ID, put it into `jobfinder/config.json`.
 
 The ID is not a secret. It gives no access to any mailbox; each person still signs in with their own account.
 
